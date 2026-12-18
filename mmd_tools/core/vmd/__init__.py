@@ -32,6 +32,10 @@ def _decodeCp932String(byteString):
         if terminator_pos != -1:
             byteString = byteString[:terminator_pos]
 
+    # An all-zero field is an empty name, not the encoding error flag (#347)
+    if not byteString.strip(b"\x00"):
+        return ""
+
     # If flag indicates encoding error, replace the encoding replacement character from ? to � for consistency,
     # avoiding two different replacement characters appearing in console simultaneously
     # The first character masked by flag is also represented with replacement character

@@ -1,6 +1,7 @@
 # Copyright 2025 MMD Tools authors
 # This file is part of MMD Tools.
 
+import io
 import logging
 import math
 import os
@@ -555,6 +556,17 @@ class TestVmdExporter(unittest.TestCase):
         # Require all tests to pass
         success_rate = success_count / len(vmd_files)
         self.assertEqual(success_count, len(vmd_files), f"All direct VMD tests must pass. Success rate: {success_rate:.1%} ({success_count}/{len(vmd_files)})")
+
+    def test_vmd_empty_model_name_round_trip(self):
+        """An empty model name must load back as empty, not as U+FFFD (#347)"""
+        header = vmd.Header()
+        header.model_name = ""
+        buffer = io.BytesIO()
+        header.save(buffer)
+        buffer.seek(0)
+        loaded = vmd.Header()
+        loaded.load(buffer)
+        self.assertEqual(loaded.model_name, "")
 
 
 if __name__ == "__main__":
