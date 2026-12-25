@@ -32,7 +32,10 @@ def _decodeCp932String(byteString):
         if terminator_pos != -1:
             byteString = byteString[:terminator_pos]
 
-    # An all-zero field is an empty name, not the encoding error flag (#347)
+    # An all-zero field decodes to "". It is ambiguous: it can be an empty name, or a name made of
+    # a single unsupported character (e.g. "带" -> b"?" -> flag turns it into b"\x00" -> padded to all zeros).
+    # The two are byte-identical, so we prioritize decoding empty names correctly;
+    # the single-unsupported-character name is lost and also decodes to "".
     if not byteString.strip(b"\x00"):
         return ""
 
