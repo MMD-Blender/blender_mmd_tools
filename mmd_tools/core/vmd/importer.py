@@ -4,7 +4,7 @@
 import logging
 import math
 import os
-from typing import Union
+from typing import Optional, Union
 
 import bpy
 from mathutils import Quaternion, Vector
@@ -318,21 +318,23 @@ class VMDImporter:
         kp.handle_right = kp.co + Vector((1, 0))
 
     @staticmethod
-    def __keyframe_insert_inner(fcurves: action_compat.FCurvesCollection, path: str, index: int, frame: float, value: float):
+    def __keyframe_insert_inner(fcurves: action_compat.FCurvesCollection, path: str, index: int, frame: float, value: float, interpolation: Optional[str] = None):
         fcurve = fcurves.find(path, index=index)
         if fcurve is None:
             fcurve = fcurves.new(path, index=index)
-        fcurve.keyframe_points.insert(frame, value, options={"FAST"})
+        keyframe = fcurve.keyframe_points.insert(frame, value, options={"FAST"})
+        if interpolation is not None:
+            keyframe.interpolation = interpolation
 
     @staticmethod
-    def __keyframe_insert(fcurves: action_compat.FCurvesCollection, path: str, frame: float, value: Union[int, float, Vector]):
+    def __keyframe_insert(fcurves: action_compat.FCurvesCollection, path: str, frame: float, value: Union[int, float, Vector], interpolation: Optional[str] = None):
         if isinstance(value, (int, float)):
-            VMDImporter.__keyframe_insert_inner(fcurves, path, 0, frame, value)
+            VMDImporter.__keyframe_insert_inner(fcurves, path, 0, frame, value, interpolation)
 
         elif isinstance(value, Vector):
-            VMDImporter.__keyframe_insert_inner(fcurves, path, 0, frame, value[0])
-            VMDImporter.__keyframe_insert_inner(fcurves, path, 1, frame, value[1])
-            VMDImporter.__keyframe_insert_inner(fcurves, path, 2, frame, value[2])
+            VMDImporter.__keyframe_insert_inner(fcurves, path, 0, frame, value[0], interpolation)
+            VMDImporter.__keyframe_insert_inner(fcurves, path, 1, frame, value[1], interpolation)
+            VMDImporter.__keyframe_insert_inner(fcurves, path, 2, frame, value[2], interpolation)
 
         else:
             raise TypeError(f"Unsupported type: {type(value)}")
@@ -563,7 +565,9 @@ class VMDImporter:
                     if not bone:
                         continue
 
-                    self.__keyframe_insert(action.fcurves, f'pose.bones["{bone.name}"].mmd_ik_toggle', frame, enable)
+                    # In MMD an on/off state holds until the next key.
+                    # With an interpolated curve "off" would start right after the previous key.
+                    self.__keyframe_insert(action.fcurves, f'pose.bones["{bone.name}"].mmd_ik_toggle', frame, enable, interpolation="CONSTANT")
 
         self.__assign_action(armObj, action)
 
@@ -648,7 +652,7 @@ class VMDImporter:
 
         logging.debug("(Display) list(frame, show): %s", [(keyFrame.frame_number, bool(keyFrame.visible)) for keyFrame in propertyAnim])
         for keyFrame in propertyAnim:
-            self.__keyframe_insert(action.fcurves, "mmd_root.show_meshes", keyFrame.frame_number + self.__frame_start + self.__frame_margin, float(keyFrame.visible))
+            self.__keyframe_insert(action.fcurves, "mmd_root.show_meshes", keyFrame.frame_number + self.__frame_start + self.__frame_margin, float(keyFrame.visible), interpolation="CONSTANT")
 
         self.__assign_action(rootObj, action)
 

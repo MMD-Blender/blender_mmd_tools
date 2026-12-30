@@ -7,6 +7,7 @@ import shutil
 import unittest
 
 import bpy
+from bl_ext.blender_org.mmd_tools.core import vmd
 from bl_ext.blender_org.mmd_tools.core.model import Model
 from bl_ext.blender_org.mmd_tools.core.vmd.importer import BoneConverter, BoneConverterPoseMode, RenamedBoneMapper, VMDImporter, _FnBezier, _MirrorMapper
 from mathutils import Quaternion, Vector
@@ -1073,6 +1074,46 @@ class TestVMDImporter(unittest.TestCase):
                     print("Light animation data exists but no action - VMD may not contain light animation")
             else:
                 print("No light animation data created - VMD may not contain light animation")
+
+    def test_vmd_import_on_off_keys_hold_until_next_key(self):
+        """IK and display keys keep their state until the next key, like in MMD"""
+        states = {0: True, 40: False, 90: True}  # VMD frame: on/off
+
+        vmd_file = vmd.File()
+        vmd_file.propertyAnimation = vmd.PropertyAnimation()
+        for frame_number, state in states.items():
+            key = vmd.PropertyFrameKey()
+            key.frame_number = frame_number
+            key.visible = state
+            key.ik_states = [("左足", state)]
+            vmd_file.propertyAnimation.append(key)
+        bone_key = vmd.BoneFrameKey()
+        bone_key.location = (0, 0, 0)
+        bone_key.rotation = (0, 0, 0, 1)
+        bone_key.interp = [20] * 64
+        vmd_file.boneAnimation = vmd.BoneAnimation()
+        vmd_file.boneAnimation["センター"].append(bone_key)
+        filepath = os.path.join(TESTS_DIR, "output", "on_off_keys.vmd")
+        vmd_file.save(filepath=filepath)
+
+        self._enable_mmd_tools()
+        armature = self._create_standard_mmd_armature()
+        root = bpy.data.objects.new("TestRoot", None)
+        root.mmd_type = "ROOT"
+        self.scene = bpy.context.scene
+        self.scene.collection.objects.link(root)
+
+        frame_start = self.scene.frame_current
+        importer = VMDImporter(filepath=filepath, frame_margin=0)
+        importer.assign(armature)
+        importer.assign(root)
+
+        for frame_number in (0, 1, 20, 39, 40, 41, 89, 90, 120):
+            expected = states[max(f for f in states if f <= frame_number)]
+            self.scene.frame_set(frame_start + frame_number)
+            depsgraph = bpy.context.evaluated_depsgraph_get()
+            self.assertEqual(armature.evaluated_get(depsgraph).pose.bones["左足"].mmd_ik_toggle, expected, f"IK at VMD frame {frame_number}")
+            self.assertEqual(root.evaluated_get(depsgraph).mmd_root.show_meshes, expected, f"Display at VMD frame {frame_number}")
 
 
 if __name__ == "__main__":
