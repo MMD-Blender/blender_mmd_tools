@@ -45,8 +45,8 @@ jobs:
 
           # Try to get official release from GitHub first
           echo "Checking for official release: Blender ${{ matrix.blender_version }}.x"
-          TAGS_RESPONSE=$(curl -s -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/blender/blender/tags)
-          LATEST_VERSION=$(echo "$TAGS_RESPONSE" | jq -r '.[].name' | sed 's/^v//' | grep '^${{ matrix.blender_version }}\.' | sort -V | tail -1)
+          TAGS_RESPONSE=$(curl -s -H "Authorization: Bearer $GH_TOKEN" https://api.github.com/repos/blender/blender/git/matching-refs/tags/v${{ matrix.blender_version }}.)
+          LATEST_VERSION=$(echo "$TAGS_RESPONSE" | jq -r '.[].ref' | sed 's|^refs/tags/v||' | grep '^${{ matrix.blender_version }}\.' | sort -V | tail -1)
 
           if [ -n "$LATEST_VERSION" ] && [ "$LATEST_VERSION" != "null" ]; then
             # Download official release
